@@ -189,7 +189,7 @@ services:
   # ---------------------------------------------------------- rum + full
   alloy:
     <<: *common
-    image: grafana/alloy:v1.8.2
+    image: grafana/alloy:v1.22.0
     profiles: ["rum", "full"]
     command:
       - run

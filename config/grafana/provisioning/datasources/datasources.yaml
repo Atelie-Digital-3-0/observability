@@ -46,6 +46,14 @@ datasources:
           datasourceUid: tempo
           url: '$${__value.raw}'
           urlDisplayLabel: Ver trace
+        # RUM (Faro/Alloy, logfmt): eventos faro.tracing.fetch trazem traceID=<hex>
+        # da chamada do browser, propagado ao atelie-core via traceparent.
+        - name: TraceIDFaro
+          matcherType: regex
+          matcherRegex: '\btraceID=([0-9a-f]{32})\b'
+          datasourceUid: tempo
+          url: '$${__value.raw}'
+          urlDisplayLabel: Ver trace (browser → API)
 
   # Traces. Correlações trace -> logs / métricas / profiles.
   - name: Tempo

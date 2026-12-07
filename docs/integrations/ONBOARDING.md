@@ -136,6 +136,8 @@ Configuração Spring de referência: [`application-observability.yaml`](templat
 3. `beforeSend` remove CPF, e-mail e query params sensíveis; nunca incluir segredos de API no bundle.
 4. A API chamada pelo browser precisa do CORS do passo 5.5 acima.
 5. Origem permitida no collector RUM: variável `ATELIE_WEB_ORIGIN` da stack.
+6. Referência implementada: `front/src/observability/` (`faro.ts`, `privacy.ts`, `telemetry.ts`). Eventos de negócio usam o domínio `atelie`, chamadas da API o evento `api_request` (domínio `api`, com `route` já normalizada para rota-modelo), e o perfil vai em `user.attributes.audience`. O Alloy promove `kind` e `app_environment` a labels; os dashboards 07 e 11 dependem disso.
+7. Versão mínima do Alloy: v1.22. O SDK Faro 2.x envia o cabeçalho `Idempotency-Key`, que o preflight CORS do v1.8.2 recusa (nenhum dado chega, sem erro visível no browser além do CORS).
 
 ### Node.js, Python e Go (spec §8.4)
 

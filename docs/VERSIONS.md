@@ -10,7 +10,7 @@ Tags pinadas (nunca `latest`). Coluna "verificada": resultado de `docker manifes
 | `grafana/tempo` | `2.7.2` | Traces e metrics-generator | sim |
 | `grafana/pyroscope` | `1.13.0` | Continuous profiling | sim |
 | `grafana/grafana` | `12.0.0` | UI, provisioning, alerting, OIDC | sim |
-| `grafana/alloy` | `v1.8.2` | Receiver Faro (RUM) | sim |
+| `grafana/alloy` | `v1.22.0` | Receiver Faro (RUM). Validada com o Faro Web SDK 2.16 (front): o SDK 2.x envia `Idempotency-Key` e o CORS do `faro.receiver` da v1.8.2 recusa esse header no preflight (nenhum envio do browser chega) | sim |
 | `prom/blackbox-exporter` | `v0.26.0` | Probes HTTP/TCP | sim |
 | `gcr.io/cadvisor/cadvisor` | `v0.55.1` | Métricas de containers (compatível com Docker Engine 29+ / containerd snapshotter) | sim |
 | `prom/node-exporter` | `v1.9.1` | Métricas de host | sim |

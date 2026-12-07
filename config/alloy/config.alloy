@@ -1,4 +1,4 @@
-// Grafana Alloy v1.8.2 — Faro RUM (frontend) + logs stdout de infraestrutura (opt-in).
+// Grafana Alloy v1.22.0 — Faro RUM (frontend) + logs stdout de infraestrutura (opt-in).
 
 // ---------------------------------------------------------------
 // 1. Receptor Faro RUM (atelie-web)
@@ -46,6 +46,23 @@ loki.process "faro" {
 			service_name      = "atelie-web",
 			service_namespace = "atelie-digital",
 			source            = "faro",
+		}
+	}
+
+	// kind (log|event|measurement|exception) e app_environment (dev|staging|prod)
+	// viram labels: cardinalidade fixa e baixa, e os dashboards 07/11 selecionam o
+	// stream por eles em vez de varrer todas as linhas com filtro de texto.
+	stage.logfmt {
+		mapping = {
+			kind            = "",
+			app_environment = "",
+		}
+	}
+
+	stage.labels {
+		values = {
+			kind            = "",
+			app_environment = "",
 		}
 	}
 

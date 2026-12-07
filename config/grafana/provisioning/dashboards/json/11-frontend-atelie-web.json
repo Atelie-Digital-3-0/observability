@@ -1,0 +1,3500 @@
+{
+  "uid": "atelie-11",
+  "title": "11 · Frontend atelie-web (uso, API, jornada e erros)",
+  "description": "RUM do atelie-web via Grafana Faro → Alloy → Loki/Tempo: tráfego, API vista pelo navegador, funil de compra, erros, carregamento e traces browser → backend. Complementa o 07 (Web Vitals).",
+  "tags": [
+    "atelie",
+    "frontend",
+    "rum",
+    "faro"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": false,
+  "graphTooltip": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "annotations": {
+    "list": []
+  },
+  "links": [
+    {
+      "title": "07 · Frontend RUM (Web Vitals)",
+      "type": "link",
+      "url": "/d/atelie-07?${__url_time_range}",
+      "icon": "dashboard"
+    },
+    {
+      "title": "02 · Core RED + JVM",
+      "type": "link",
+      "url": "/d/atelie-02?${__url_time_range}",
+      "icon": "dashboard"
+    },
+    {
+      "title": "01 · Executive SLO",
+      "type": "link",
+      "url": "/d/atelie-01?${__url_time_range}",
+      "icon": "dashboard"
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "env",
+        "label": "Ambiente",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": {
+          "label": "app_environment",
+          "stream": "{source=\"faro\"}",
+          "type": 1,
+          "refId": "LokiVariableQueryEditor-VariableQuery"
+        },
+        "definition": "label_values({source=\"faro\"}, app_environment)",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "refresh": 2,
+        "sort": 1,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "audience",
+        "label": "Perfil",
+        "type": "custom",
+        "query": "anonymous,customer,artisan",
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "description": "Papel do usuário no evento (só o papel; nunca a identidade)."
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Visão geral do período",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "panels": []
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Sessões",
+      "description": "Sessões distintas (session_id do Faro) com qualquer sinal no período. Não filtra por perfil: uma sessão pode começar anônima e virar cliente.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count(sum by (session_id) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Novas sessões",
+      "description": "Eventos session_start (sessão criada no navegador; recarregar a página gera session_resume, não conta aqui).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 3,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=session_start\" | logfmt | label_format audience=user_attr_audience | event_name=\"session_start\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Páginas vistas",
+      "description": "Trocas de rota (view_changed): carga inicial + navegação SPA.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 6,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=view_changed\" | logfmt | label_format audience=user_attr_audience | event_name=\"view_changed\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Sessões com erro JS",
+      "description": "% das sessões com ao menos uma exceção não tratada (ou capturada pelo ErrorBoundary).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "(count(sum by (session_id) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"exception\"} | logfmt [$__range]))) or vector(0)) / count(sum by (session_id) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "value": 0.01,
+                "color": "orange"
+              },
+              {
+                "value": 0.05,
+                "color": "red"
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Erro de API (5xx + rede)",
+      "description": "% das chamadas do navegador à API com 5xx ou falha de rede/CORS (status 0). 4xx ficam de fora: 401/403/404 fazem parte de fluxos normais (conta incompleta, sessão expirada).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "(sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | status_class=~\"5xx|network_error\" [$__range])) or vector(0)) / sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "value": 0.01,
+                "color": "orange"
+              },
+              {
+                "value": 0.05,
+                "color": "red"
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Latência da API p95",
+      "description": "p95 do tempo de resposta visto pelo navegador (rede + backend), todas as rotas.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 15,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | unwrap duration | __error__=\"\" [$__range]) by ()",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "value": 800,
+                "color": "orange"
+              },
+              {
+                "value": 2000,
+                "color": "red"
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Pagamentos aprovados",
+      "description": "Transições do checkout para PAID observadas na tela de pagamento.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 18,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=payment_status_changed\" | logfmt | label_format audience=user_attr_audience, status=event_data_status | event_name=\"payment_status_changed\" | audience=~\"$audience\" | status=\"PAID\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Conversão carrinho → pago",
+      "description": "Pagamentos aprovados ÷ itens adicionados ao carrinho no período (aproximação do funil; não segue a mesma sessão).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 21,
+        "y": 1
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "(sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=payment_status_changed\" | logfmt | label_format audience=user_attr_audience, status=event_data_status | event_name=\"payment_status_changed\" | audience=~\"$audience\" | status=\"PAID\" [$__range])) or vector(0)) / sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=cart_item_added\" | logfmt | label_format audience=user_attr_audience | event_name=\"cart_item_added\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Tráfego e navegação",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 5
+      },
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Sessões ativas",
+      "description": "Sessões distintas com atividade em cada intervalo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count(sum by (session_id) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" [$__auto])))",
+          "queryType": "range",
+          "legendFormat": "sessões"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Páginas vistas por rota",
+      "description": "view_changed por rota normalizada (IDs viram :id no front; nunca a URL bruta).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 8,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=view_changed\" | logfmt | label_format audience=user_attr_audience, route=event_data_toView | event_name=\"view_changed\" | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "type": "bargauge",
+      "title": "Rotas mais vistas",
+      "description": "Top 15 rotas por páginas vistas no período.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "topk(15, sum by (route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=view_changed\" | logfmt | label_format audience=user_attr_audience, route=event_data_toView | event_name=\"view_changed\" | audience=~\"$audience\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "piechart",
+      "title": "Navegador (sessões)",
+      "description": "Sessões distintas por navegador.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (browser_name) (sum by (session_id, browser_name) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" | browser_name != \"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "piechart",
+      "title": "Sistema operacional (sessões)",
+      "description": "Sessões distintas por SO.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 6,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (browser_os) (sum by (session_id, browser_os) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" | browser_os != \"\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "piechart",
+      "title": "Dispositivo (sessões)",
+      "description": "Mobile × desktop pelo user agent (browser_mobile).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 12,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "count by (device) (sum by (session_id, device) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" | label_format device=`{{ if eq .browser_mobile \"true\" }}mobile{{ else }}desktop{{ end }}` [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "piechart",
+      "title": "Perfil do usuário (páginas vistas)",
+      "description": "anonymous / customer / artisan (só o papel, nunca a identidade — LGPD).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 18,
+        "y": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (audience) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=view_changed\" | logfmt | label_format audience=user_attr_audience | event_name=\"view_changed\" | label_format audience=`{{ or .audience \"anonymous\" }}` | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "row",
+      "title": "API vista pelo navegador (atelie-web → atelie-core)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "panels": []
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Chamadas/s por classe de status",
+      "description": "Taxa de chamadas do ApiClient do front por classe (network_error = sem resposta: queda, CORS, offline).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 22
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (status_class) (rate({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{status_class}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "network_error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Latência da API (p50 / p95 / p99)",
+      "description": "Tempo total visto pelo usuário (rede + fila + backend).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 22
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.50, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | unwrap duration | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "p50"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | unwrap duration | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "p95"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.99, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | unwrap duration | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "p99"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Latência p95 por endpoint (top 8)",
+      "description": "Endpoints mais lentos na percepção do navegador.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 22
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "topk(8, quantile_over_time(0.95, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | unwrap duration | __error__=\"\" [$__auto]) by (method, route))",
+          "queryType": "range",
+          "legendFormat": "{{method}} {{route}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "type": "table",
+      "title": "Endpoints chamados pelo front",
+      "description": "Por método + rota normalizada no período: chamadas, respostas 4xx, 5xx/rede, % 5xx/rede e p95. Ordenado por volume.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 14,
+        "x": 0,
+        "y": 30
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | status_class=\"4xx\" [$__range])) or (sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__range])) * 0)",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | status_class=~\"5xx|network_error\" [$__range])) or (sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__range])) * 0)",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "(sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | status_class=~\"5xx|network_error\" [$__range])) or (sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__range])) * 0)) / sum by (method, route) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | unwrap duration | __error__=\"\" [$__range]) by (method, route)",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "noValue": "0"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% 5xx/rede"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "value": 0.01,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 0.05,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "p95 (ms)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "ms"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Chamadas",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "method": "Método",
+              "route": "Rota",
+              "Value #A": "Chamadas",
+              "Value #B": "4xx",
+              "Value #C": "5xx/rede",
+              "Value #E": "% 5xx/rede",
+              "Value #D": "p95 (ms)"
+            },
+            "indexByName": {
+              "method": 0,
+              "route": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #E": 5,
+              "Value #D": 6
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "bargauge",
+      "title": "Respostas de erro por endpoint e status",
+      "description": "Top 10 combinações método + rota + status com 4xx, 5xx ou falha de rede (0).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 10,
+        "x": 14,
+        "y": 30
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "topk(10, sum by (method, route, status) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=api_request\" | logfmt | label_format method=event_data_method, route=event_data_route, status=event_data_status, status_class=event_data_status_class, duration=event_data_duration_ms, audience=user_attr_audience | event_name=\"api_request\" | audience=~\"$audience\" | status_class=~\"4xx|5xx|network_error\" [$__range])))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "row",
+      "title": "Jornada de compra e engajamento",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 39
+      },
+      "panels": []
+    },
+    {
+      "id": 25,
+      "type": "bargauge",
+      "title": "Funil de compra",
+      "description": "Contagem de cada etapa no período (eventos do front). Quedas grandes entre etapas apontam onde o usuário desiste.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 0,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=product_viewed\" | logfmt | label_format audience=user_attr_audience | event_name=\"product_viewed\" | audience=~\"$audience\"  [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "1 · Produto visto",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=cart_item_added\" | logfmt | label_format audience=user_attr_audience | event_name=\"cart_item_added\" | audience=~\"$audience\"  [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "2 · Adicionado ao carrinho",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=checkout_started\" | logfmt | label_format audience=user_attr_audience | event_name=\"checkout_started\" | audience=~\"$audience\"  [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "3 · Frete cotado (checkout)",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=checkout_created\" | logfmt | label_format audience=user_attr_audience | event_name=\"checkout_created\" | audience=~\"$audience\"  [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "4 · Pedido criado",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=payment_status_changed\" | logfmt | label_format audience=user_attr_audience, status=event_data_status | event_name=\"payment_status_changed\" | audience=~\"$audience\" | status=\"PAID\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "5 · Pagamento aprovado",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "1 · Produto visto"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "2 · Adicionado ao carrinho"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "3 · Frete cotado (checkout)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "D"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "4 · Pedido criado"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "E"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "5 · Pagamento aprovado"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Eventos de negócio",
+      "description": "Todos os eventos do domínio atelie por nome (funil, busca, favoritos, avaliações, login, artesão).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 15,
+        "x": 9,
+        "y": 40
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (event_name) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_domain=atelie\" | logfmt | label_format audience=user_attr_audience | event_domain=\"atelie\" | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{event_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 27,
+      "type": "piechart",
+      "title": "Status de pagamento (transições)",
+      "description": "Para qual status o checkout foi (PENDING, PAID, EXPIRED, FAILED, CANCELLED...).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 0,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (status) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=payment_status_changed\" | logfmt | label_format audience=user_attr_audience, status=event_data_status | event_name=\"payment_status_changed\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "piechart",
+      "title": "Buscas por nº de resultados",
+      "description": "search_performed por faixa de resultados. '0' = busca sem resultado (oportunidade de catálogo). O termo digitado nunca é enviado.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 6,
+        "x": 6,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (results) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=search_performed\" | logfmt | label_format audience=user_attr_audience, results=event_data_results | event_name=\"search_performed\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "donut",
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value",
+            "percent"
+          ],
+          "showLegend": true
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "type": "stat",
+      "title": "Buscas sem resultado",
+      "description": "% das buscas que retornaram 0 produtos.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 4,
+        "x": 12,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "(sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=search_performed\" | logfmt | label_format audience=user_attr_audience, results=event_data_results | event_name=\"search_performed\" | audience=~\"$audience\" | results=\"0\" [$__range])) or vector(0)) / sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=search_performed\" | logfmt | label_format audience=user_attr_audience | event_name=\"search_performed\" | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "value": 0.2,
+                "color": "orange"
+              },
+              {
+                "value": 0.4,
+                "color": "red"
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 30,
+      "type": "stat",
+      "title": "Nota média das avaliações",
+      "description": "Média das notas (1–5) enviadas no período.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 4,
+        "x": 16,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "avg_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=review_submitted\" | logfmt | label_format audience=user_attr_audience, rating=event_data_rating | event_name=\"review_submitted\" | audience=~\"$audience\" | unwrap rating | __error__=\"\" [$__range]) by ()",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "value": 3,
+                "color": "orange"
+              },
+              {
+                "value": 4,
+                "color": "green"
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 31,
+      "type": "bargauge",
+      "title": "Favoritos e avaliações",
+      "description": "Ações de engajamento no período.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 4,
+        "x": 20,
+        "y": 48
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=favorite_added\" | logfmt | label_format audience=user_attr_audience | event_name=\"favorite_added\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "favoritou",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=favorite_removed\" | logfmt | label_format audience=user_attr_audience | event_name=\"favorite_removed\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "desfavoritou",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=review_submitted\" | logfmt | label_format audience=user_attr_audience | event_name=\"review_submitted\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "avaliou",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "favoritou"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "desfavoritou"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "avaliou"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Autenticação",
+      "description": "login_started (clique/rota protegida), login_completed por modo (interactive = digitou credenciais; silent = sessão retomada), login_failed, signup_started e logout.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 55
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (step) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_domain=atelie\" | logfmt | label_format mode=event_data_mode, audience=user_attr_audience | event_domain=\"atelie\" | event_name=~\"login_.*|signup_started|logout\" | label_format step=`{{ .event_name }}{{ if .mode }} ({{ .mode }}){{ end }}` | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{step}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "login_failed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "login_completed (interactive)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "bargauge",
+      "title": "Ações do artesão",
+      "description": "Produtos criados/editados e lojas criadas pelo painel do artesão no período.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 55
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=artisan_product_created\" | logfmt | label_format audience=user_attr_audience | event_name=\"artisan_product_created\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "produto criado",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=artisan_product_updated\" | logfmt | label_format audience=user_attr_audience | event_name=\"artisan_product_updated\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "produto editado",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum(count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=artisan_store_created\" | logfmt | label_format audience=user_attr_audience | event_name=\"artisan_store_created\" | audience=~\"$audience\" [$__range])) or vector(0)",
+          "queryType": "instant",
+          "legendFormat": "loja criada",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "produto criado"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "produto editado"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "loja criada"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 34,
+      "type": "row",
+      "title": "Erros e frustração",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 63
+      },
+      "panels": []
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Exceções JS por rota",
+      "description": "Exceções não tratadas e do ErrorBoundary por rota onde ocorreram.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 64
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (view_name) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"exception\"} | logfmt | label_format audience=user_attr_audience | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{view_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 36,
+      "type": "table",
+      "title": "Exceções mais frequentes",
+      "description": "Tipo + mensagem (já redigida: CPF/e-mail/tokens mascarados no front e no Alloy) + rota, no período.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 8,
+        "y": 64
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "topk(15, sum by (type, value, view_name) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"exception\"} | logfmt | label_format audience=user_attr_audience | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | audience=~\"$audience\" [$__range])))",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Ocorrências"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Ocorrências",
+            "desc": true
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "type": "Tipo",
+              "value": "Mensagem",
+              "view_name": "Rota",
+              "Value": "Ocorrências",
+              "Value #A": "Ocorrências"
+            },
+            "indexByName": {
+              "type": 0,
+              "value": 1,
+              "view_name": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "type": "bargauge",
+      "title": "Exceções por navegador",
+      "description": "Ajuda a separar bug do app de incompatibilidade de navegador/extensão.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 6,
+        "x": 18,
+        "y": 64
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (browser_name) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"exception\"} | logfmt | label_format browser_name=`{{ if .browser_name }}{{ .browser_name }}{{ else }}(desconhecido){{ end }}` | label_format audience=user_attr_audience | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | audience=~\"$audience\" [$__range]))",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Value/",
+          "values": true
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Cliques de frustração",
+      "description": "Faro frustration: error_click (clique seguido de erro), rage_click e dead_click, por tipo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 72
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (event_name) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"faro.frustration\" | logfmt | label_format audience=user_attr_audience | event_name=~\"faro.frustration.*\" | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{event_name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Console: warn e error",
+      "description": "console.warn/error capturados (info/log/debug são ignorados no front).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 72
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (level) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"log\"} | logfmt | label_format audience=user_attr_audience | audience=~\"$audience\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{level}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "error"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "warn"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 40,
+      "type": "logs",
+      "title": "Exceções recentes",
+      "description": "Linhas brutas das exceções (já redigidas).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 72
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"exception\"} | logfmt | label_format audience=user_attr_audience | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | audience=~\"$audience\"",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "dedupStrategy": "none"
+      }
+    },
+    {
+      "id": 41,
+      "type": "row",
+      "title": "Carregamento e Web Vitals por rota",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 79
+      },
+      "panels": []
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Carga da página (Navigation Timing, p75)",
+      "description": "TTFB, processamento do DOM e carga total da navegação inicial (recarregar/abrir o site).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 10,
+        "x": 0,
+        "y": 80
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.performance.navigation\" | logfmt | label_format ttfb=event_data_ttfb, dom=event_data_domProcessingTime, load=event_data_pageLoadTime | event_name=\"faro.performance.navigation\" | ttfb != \"\" | unwrap ttfb | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "TTFB"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.performance.navigation\" | logfmt | label_format ttfb=event_data_ttfb, dom=event_data_domProcessingTime, load=event_data_pageLoadTime | event_name=\"faro.performance.navigation\" | dom != \"\" | unwrap dom | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "processamento do DOM"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.performance.navigation\" | logfmt | label_format ttfb=event_data_ttfb, dom=event_data_domProcessingTime, load=event_data_pageLoadTime | event_name=\"faro.performance.navigation\" | load != \"\" | unwrap load | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "carga total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 43,
+      "type": "table",
+      "title": "Web Vitals p75 por rota",
+      "description": "LCP, INP, CLS, FCP e TTFB (p75) por rota normalizada. Visão geral/limiares no dashboard 07.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 10,
+        "y": 80
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"measurement\"} |= \"type=web-vitals\" | logfmt | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | lcp != \"\" | unwrap lcp | __error__=\"\" [$__range]) by (view_name)",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"measurement\"} |= \"type=web-vitals\" | logfmt | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | inp != \"\" | unwrap inp | __error__=\"\" [$__range]) by (view_name)",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"measurement\"} |= \"type=web-vitals\" | logfmt | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | cls != \"\" | unwrap cls | __error__=\"\" [$__range]) by (view_name)",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "D",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"measurement\"} |= \"type=web-vitals\" | logfmt | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | fcp != \"\" | unwrap fcp | __error__=\"\" [$__range]) by (view_name)",
+          "queryType": "instant",
+          "format": "table"
+        },
+        {
+          "refId": "E",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"measurement\"} |= \"type=web-vitals\" | logfmt | label_format view_name=`{{ or .view_name \"(sem rota)\" }}` | ttfb != \"\" | unwrap ttfb | __error__=\"\" [$__range]) by (view_name)",
+          "queryType": "instant",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "color-text"
+            }
+          },
+          "decimals": 0,
+          "unit": "ms"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "LCP"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "value": 2500,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 4000,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "INP"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "value": 200,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 500,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CLS"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 3
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "value": 0.1,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 0.25,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "FCP"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "value": 1800,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 3000,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "TTFB"
+            },
+            "properties": [
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "value": 800,
+                      "color": "orange"
+                    },
+                    {
+                      "value": 1800,
+                      "color": "red"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Rota"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "LCP",
+            "desc": true
+          }
+        ]
+      },
+      "links": [
+        {
+          "title": "07 · Frontend RUM (Web Vitals)",
+          "url": "/d/atelie-07?${__url_time_range}&${env:queryparam}"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "view_name": "Rota",
+              "Value #A": "LCP",
+              "Value #B": "INP",
+              "Value #C": "CLS",
+              "Value #D": "FCP",
+              "Value #E": "TTFB"
+            },
+            "indexByName": {
+              "view_name": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "Value #E": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "type": "bargauge",
+      "title": "Recursos: duração p95 por tipo",
+      "description": "Resource Timing (scripts, css, img, fetch...) — p95 da duração de download por tipo de iniciador.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 0,
+        "y": 88
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.95, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.performance.resource\" | logfmt | label_format initiator=event_data_initiatorType, duration=event_data_duration | event_name=\"faro.performance.resource\" | duration != \"\" | unwrap duration | __error__=\"\" [$__range]) by (initiator)",
+          "queryType": "instant",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "color": {
+            "mode": "thresholds"
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "value": 500,
+                "color": "orange"
+              },
+              {
+                "value": 1500,
+                "color": "red"
+              }
+            ]
+          },
+          "displayName": "${__data.fields.initiator}"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true
+        }
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "type": "timeseries",
+      "title": "Recursos carregados por tipo",
+      "description": "Volume de recursos por tipo de iniciador — picos de img/script indicam páginas pesadas.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 8,
+        "y": 88
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "sum by (initiator) (count_over_time({service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.performance.resource\" | logfmt | label_format initiator=event_data_initiatorType, duration=event_data_duration | event_name=\"faro.performance.resource\" | duration != \"\" [$__auto]))",
+          "queryType": "range",
+          "legendFormat": "{{initiator}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 80,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "insertNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 46,
+      "type": "timeseries",
+      "title": "Navegação SPA: duração",
+      "description": "faro.navigation: tempo até a nova rota ficar estável (p75).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 88
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "quantile_over_time(0.75, {service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.navigation\" | logfmt | label_format duration=event_data_duration | event_name=\"faro.navigation\" | duration != \"\" | unwrap duration | __error__=\"\" [$__auto]) by ()",
+          "queryType": "range",
+          "legendFormat": "p75"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 15,
+            "showPoints": "always",
+            "spanNulls": false,
+            "insertNulls": false,
+            "pointSize": 6
+          },
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 47,
+      "type": "row",
+      "title": "Traces browser → API",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 95
+      },
+      "panels": []
+    },
+    {
+      "id": 48,
+      "type": "table",
+      "title": "Traces iniciados no navegador",
+      "description": "Spans fetch do atelie-web; o traceparent segue para o atelie-core, então o trace mostra browser + backend juntos. Clique no Trace ID.",
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 96
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "queryType": "traceql",
+          "limit": 20,
+          "tableType": "traces",
+          "query": "{resource.service.name=\"atelie-web\"}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 49,
+      "type": "logs",
+      "title": "Chamadas do navegador com erro (com link para o trace)",
+      "description": "Eventos faro.tracing.fetch com status ≥ 400; o campo traceID abre o trace no Tempo.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 96
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "expr": "{service_name=\"atelie-web\", source=\"faro\", app_environment=~\"$env\", kind=\"event\"} |= \"event_name=faro.tracing.fetch\" | logfmt | event_name=\"faro.tracing.fetch\" | event_data_http_response_status_code >= 400",
+          "queryType": "range"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": false,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "prettifyLogMessage": false,
+        "dedupStrategy": "none"
+      }
+    }
+  ]
+}

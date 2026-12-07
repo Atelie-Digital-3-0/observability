@@ -18,7 +18,14 @@
   "annotations": {
     "list": []
   },
-  "links": [],
+  "links": [
+    {
+      "title": "11 · Frontend atelie-web (uso, API, jornada e erros)",
+      "type": "link",
+      "url": "/d/atelie-11?${__url_time_range}",
+      "icon": "dashboard"
+    }
+  ],
   "templating": {
     "list": [
       {
@@ -26,10 +33,10 @@
         "label": "Ambiente",
         "type": "query",
         "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
+          "type": "loki",
+          "uid": "loki"
         },
-        "definition": "label_values(target_info, deployment_environment_name)",
+        "definition": "label_values({source=\"faro\"}, app_environment)",
         "includeAll": true,
         "multi": true,
         "allValue": ".*",
@@ -40,8 +47,10 @@
           "value": "$__all"
         },
         "query": {
-          "query": "label_values({deployment_environment_name!=\"\"}, deployment_environment_name)",
-          "refId": "env"
+          "label": "app_environment",
+          "stream": "{source=\"faro\"}",
+          "type": 1,
+          "refId": "LokiVariableQueryEditor-VariableQuery"
         }
       },
       {
@@ -163,7 +172,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | lcp != \"\" | unwrap lcp [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | lcp != \"\" | unwrap lcp | __error__=\"\" [$__auto]) by ()",
           "queryType": "range",
           "refId": "A",
           "datasource": {
@@ -228,7 +237,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | inp != \"\" | unwrap inp [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | inp != \"\" | unwrap inp | __error__=\"\" [$__auto]) by ()",
           "queryType": "range",
           "refId": "A",
           "datasource": {
@@ -293,7 +302,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | cls != \"\" | unwrap cls [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | cls != \"\" | unwrap cls | __error__=\"\" [$__auto]) by ()",
           "queryType": "range",
           "refId": "A",
           "datasource": {
@@ -358,7 +367,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | fcp != \"\" | unwrap fcp [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | fcp != \"\" | unwrap fcp | __error__=\"\" [$__auto]) by ()",
           "queryType": "range",
           "refId": "A",
           "datasource": {
@@ -423,7 +432,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | ttfb != \"\" | unwrap ttfb [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | ttfb != \"\" | unwrap ttfb | __error__=\"\" [$__auto]) by ()",
           "queryType": "range",
           "refId": "A",
           "datasource": {
@@ -469,7 +478,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | lcp != \"\" | unwrap lcp [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | lcp != \"\" | unwrap lcp | __error__=\"\" [$__auto]) by ()",
           "legendFormat": "LCP",
           "queryType": "range",
           "refId": "A",
@@ -479,7 +488,7 @@
           }
         },
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | inp != \"\" | unwrap inp [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | inp != \"\" | unwrap inp | __error__=\"\" [$__auto]) by ()",
           "legendFormat": "INP",
           "queryType": "range",
           "refId": "B",
@@ -489,7 +498,7 @@
           }
         },
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | fcp != \"\" | unwrap fcp [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | fcp != \"\" | unwrap fcp | __error__=\"\" [$__auto]) by ()",
           "legendFormat": "FCP",
           "queryType": "range",
           "refId": "C",
@@ -499,7 +508,7 @@
           }
         },
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | ttfb != \"\" | unwrap ttfb [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | ttfb != \"\" | unwrap ttfb | __error__=\"\" [$__auto]) by ()",
           "legendFormat": "TTFB",
           "queryType": "range",
           "refId": "D",
@@ -553,7 +562,7 @@
       },
       "targets": [
         {
-          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\"} |= \"kind=measurement\" |= \"type=web-vitals\" | logfmt | app_environment=~\"$env\" | cls != \"\" | unwrap cls [$__auto]) by ()",
+          "expr": "quantile_over_time(0.75, {service_name=~\"$service\", source=\"faro\", kind=\"measurement\", app_environment=~\"$env\"} |= \"type=web-vitals\" | logfmt | cls != \"\" | unwrap cls | __error__=\"\" [$__auto]) by ()",
           "legendFormat": "CLS",
           "queryType": "range",
           "refId": "A",
@@ -613,7 +622,7 @@
       },
       "targets": [
         {
-          "expr": "topk(10, sum by (value) (count_over_time({service_name=~\"$service\", source=\"faro\"} |= \"kind=exception\" | logfmt | app_environment=~\"$env\" [$__range])))",
+          "expr": "topk(10, sum by (value) (count_over_time({service_name=~\"$service\", source=\"faro\", kind=\"exception\", app_environment=~\"$env\"} | logfmt [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{value}}",
           "refId": "A",
@@ -668,7 +677,7 @@
       },
       "targets": [
         {
-          "expr": "count(sum by (session_id) (count_over_time({service_name=~\"$service\", source=\"faro\"} | logfmt | app_environment=~\"$env\" | session_id != \"\" [$__range])))",
+          "expr": "count(sum by (session_id) (count_over_time({service_name=~\"$service\", source=\"faro\", app_environment=~\"$env\"} | logfmt | session_id != \"\" [$__range])))",
           "queryType": "instant",
           "refId": "A",
           "datasource": {
@@ -714,7 +723,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({service_name=~\"$service\", source=\"faro\"} |= \"kind=exception\" | logfmt | app_environment=~\"$env\" [$__auto]))",
+          "expr": "sum(count_over_time({service_name=~\"$service\", source=\"faro\", kind=\"exception\", app_environment=~\"$env\"} | logfmt [$__auto]))",
           "legendFormat": "exceções",
           "queryType": "range",
           "refId": "A",
@@ -774,7 +783,7 @@
       },
       "targets": [
         {
-          "expr": "topk(15, sum by (route) (count_over_time({service_name=~\"$service\", source=\"faro\"} | logfmt | app_environment=~\"$env\" | page_url != \"\" | label_format route=`{{ regexReplaceAll \"[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}\" (regexReplaceAll \"[?#].*$\" .page_url \"\") \"{id}\" }}` [$__range])))",
+          "expr": "topk(15, sum by (route) (count_over_time({service_name=~\"$service\", source=\"faro\", app_environment=~\"$env\"} | logfmt | page_url != \"\" | label_format route=`{{ regexReplaceAll \"[0-9a-fA-F]{8}-[0-9a-fA-F-]{27}\" (regexReplaceAll \"[?#].*$\" .page_url \"\") \"{id}\" }}` [$__range])))",
           "queryType": "instant",
           "legendFormat": "{{route}}",
           "refId": "A",
@@ -815,7 +824,7 @@
       },
       "targets": [
         {
-          "expr": "{service_name=~\"$service\", source=\"faro\"} |= \"kind=exception\" | logfmt | app_environment=~\"$env\"",
+          "expr": "{service_name=~\"$service\", source=\"faro\", kind=\"exception\", app_environment=~\"$env\"} | logfmt",
           "queryType": "range",
           "refId": "A",
           "datasource": {
